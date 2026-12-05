@@ -99,7 +99,7 @@ func (g *guiApp) closeModal() {
 }
 
 // modalTick runs on timer 3: repaint while animating, stop when settled.
-func (m *guiApp) modalTick() {
+func (g *guiApp) modalTick() {
 	if g.modal.closing && g.modal.settled() {
 		g.modal = modal{}
 	}
@@ -242,7 +242,7 @@ func (g *guiApp) drawSetupSheet(c *canvas, l *layout, card rc) {
 		}
 		desc := o.desc
 		if i == 2 {
-			desc = "Made now, named \"" + g.userName() + "\". Off: setup asks you for a name."
+			desc = "An offline account named \"" + g.userName() + "\" (this PC's user)."
 		}
 		if i == 3 {
 			desc = "Same keyboards, formats and time zone as this PC (" + g.locale + ")."
