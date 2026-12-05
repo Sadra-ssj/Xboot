@@ -1,1 +1,1 @@
-test
+<?xml version placeholder - will be replaced by real read>
