@@ -1,0 +1,319 @@
+"""An original, jolly pot-bellied man on the edge of a rugged natural ice wall. y=0 is the water (bar),
+the snowy top of the wall is y=TOP."""
+import math, random
+from rig import *
+
+TOP = -40.0
+WALL_X0 = -39.0
+SNOW = (248, 251, 255)
+SKIN, SKIN_D, SKIN_L = (247, 208, 164), (214, 128, 98), (255, 230, 200)
+RIM = (205, 112, 84)
+HAIR, HAIR_D, HAIR_L = (92, 46, 42), (58, 28, 30), (140, 78, 66)
+SHIRT, SHIRT_D = (248, 248, 252), (196, 204, 222)
+SHORTS, SHORTS_D = (84, 150, 156), (56, 110, 120)
+SHOE, SHOE_D = (96, 106, 126), (66, 74, 92)
+NOSEC, BLUSHC = (232, 96, 92), (240, 140, 124)
+WHITE_ = (255, 255, 255)
+GOLD = (250, 200, 60)
+BAND = (60, 120, 220)
+CREAM = (250, 240, 214)
+
+
+# ------------------------------------------------------------------ ice wall
+def _edge(y):
+    return (WALL_X0 + 3.4 * math.sin(y * 0.17 + 0.7) + 2.2 * math.sin(y * 0.43 + 2.1) + 1.2 * math.sin(y * 0.97)
+            + (-3.6 if -40 < y < -33 else 0) + (2.6 if -26 < y < -14 else 0) + (-2.0 if -8 < y < 4 else 0) + (1.4 if y > 6 else 0))
+
+
+def _mixc(a, b, t):
+    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def wall(c):
+    rnd = random.Random(11)
+    x1 = 124.0
+    yb = 20.0
+    # base: vertical gradient, bright at the top, deep blue towards the water
+    n = 24
+    for i in range(n):
+        ya, yc = TOP + (yb - TOP) * i / n, TOP + (yb - TOP) * (i + 1) / n + 0.4
+        col = _mixc((208, 234, 250), (104, 158, 204), (i / (n - 1)) ** 0.9)
+        c.poly([(_edge(ya), ya), (x1, ya), (x1, yc), (_edge(yc), yc)], col, ol=None)
+    # mottled facets, big and small, irregular
+    for k in range(34):
+        cx_ = rnd.uniform(WALL_X0 + 2, WALL_X0 + 112)
+        cy_ = rnd.uniform(TOP + 4, 16)
+        rr = rnd.uniform(5, 15)
+        pts = []
+        m = rnd.randint(5, 8)
+        for j in range(m):
+            ang = j / m * 2 * math.pi + rnd.uniform(-0.3, 0.3)
+            pts.append((cx_ + math.cos(ang) * rr * rnd.uniform(0.5, 1.2), cy_ + math.sin(ang) * rr * rnd.uniform(0.3, 0.8)))
+        light = rnd.random() < 0.5
+        col = (236, 248, 255) if light else (74, 132, 186)
+        a_ = rnd.randint(60, 110) if light else rnd.randint(50, 90)
+        c.layer_alpha(lambda cc, pts=pts, col=col: cc.poly(pts, col, ol=None), a_)
+    # shadow beneath the overhanging lip
+    c.layer_alpha(lambda cc: cc.poly([(_edge(TOP + 4), TOP + 4), (x1, TOP + 4), (x1, TOP + 13), (_edge(TOP + 13), TOP + 13)], (60, 112, 170), ol=None), 80)
+    # fissures that wander (never straight)
+    for k in range(8):
+        xx = WALL_X0 + 5 + k * 13 + rnd.uniform(-3, 3)
+        yy = TOP + 5 + rnd.uniform(0, 8)
+        pts = [(xx, yy)]
+        for _ in range(rnd.randint(3, 5)):
+            xx += rnd.uniform(-2.8, 2.8)
+            yy += rnd.uniform(4, 9)
+            pts.append((xx, yy))
+            if rnd.random() < 0.3:
+                c.line([(xx, yy), (xx + rnd.uniform(-5, 5), yy + rnd.uniform(2, 5))], 0.4, (70, 120, 176))
+        c.line(pts, 0.8, (66, 116, 172))
+        c.line([(p[0] + 0.9, p[1]) for p in pts], 0.35, (230, 246, 255))
+    for k in range(16):  # sparkles / chips
+        cx_, cy_ = rnd.uniform(WALL_X0 + 3, WALL_X0 + 112), rnd.uniform(TOP + 5, 14)
+        s_ = rnd.uniform(0.7, 1.8)
+        c.poly([(cx_, cy_ - s_), (cx_ + s_ * 0.7, cy_), (cx_, cy_ + s_ * 1.2), (cx_ - s_ * 0.7, cy_)], (244, 252, 255), ol=None)
+    # outline of the face
+    ep = [(_edge(y), y) for y in [TOP + i * 2.0 for i in range(0, 31)]]
+    c.line(ep, 1.3, INK)
+    c.line([(p[0] + 1.3, p[1]) for p in ep], 0.9, (236, 248, 255))   # bright rim light on the lit side
+    # snow ledges on the bulges
+    for ly, ln in ((-28.0, 12), (-17.0, 9), (-5.0, 11)):
+        lx = _edge(ly) - 0.4
+        pts = [(lx - 1.0, ly - 1.6), (lx + 3, ly - 3.0), (lx + ln * 0.5, ly - 2.2), (lx + ln, ly - 0.2), (lx + ln * 0.6, ly + 1.4), (lx + 2, ly + 1.0), (lx - 1.8, ly + 0.2)]
+        c.poly(pts, SNOW, ow=0.9)
+        c.line([(lx + 2, ly + 0.9), (lx + ln * 0.5, ly + 0.5)], 0.4, (190, 216, 238))
+    # snow cap: soft humps, cornice hanging over the edge
+    e0 = _edge(TOP + 3)
+    cap = [(e0 - 4.4, TOP + 3.4), (e0 - 5.0, TOP - 1.2), (WALL_X0 - 1, TOP - 3.2)]
+    x = WALL_X0 + 2
+    while x < x1:
+        cap.append((x, TOP - 2.6 - 1.3 * abs(math.sin(x * 0.19 + 1))))
+        x += 4.0
+    cap += [(x1, TOP - 1.0), (x1, TOP + 4.0)]
+    xx = x1
+    drips = []
+    while xx > e0 - 4.0:
+        drips.append((xx, TOP + 3.6 + 1.5 * abs(math.sin(xx * 0.43)) + (2.4 if int(xx) % 7 == 0 else 0)))
+        xx -= 3.0
+    c.poly(cap + drips, SNOW, ow=1.3)
+    for dx, ln in ((-1.5, 10.0), (6.0, 5.0), (15.0, 8.0), (29.0, 4.0)):
+        bx = e0 + dx
+        by = TOP + 5.0
+        c.poly([(bx - 1.5, by - 1.4), (bx + 1.6, by - 1.4), (bx + 0.3, by + ln)], (226, 246, 255), ow=0.7)
+    # powder at the foot, in drifts
+    c.poly([(WALL_X0 - 4, 21), (WALL_X0 + 1, 12.5), (WALL_X0 + 9, 14.5), (WALL_X0 + 22, 11), (WALL_X0 + 38, 15), (WALL_X0 + 56, 21)], SNOW, ow=1.0)
+
+
+def mist(c):
+    c.layer_alpha(lambda cc: [cc.disc(x, 12 + dy, r, (240, 248, 255), ol=None) for x, dy, r in
+                              ((-33, 0, 9), (-22, 3, 11), (-8, 1, 9), (6, 4, 12), (22, 2, 10), (-42, 5, 7))], 120)
+
+
+# ------------------------------------------------------------------ the man
+def ellpts(cx, cy, rx, ry, n=28, a0=0.0):
+    return [(cx + math.cos(a0 + i / n * 2 * math.pi) * rx, cy + math.sin(a0 + i / n * 2 * math.pi) * ry) for i in range(n)]
+
+
+def walk_gust(walk, amp):
+    return 0.0 if walk is None else amp * math.sin(walk * 2)
+
+
+W0 = 4.188790204786391   # loop frequency (1.5 s)
+
+
+def draw_man(c, P):
+    """P: X, face(+1 left, -1 right, cos for turns), t, walk, amp, bob, lean, tilt, bliss, blink, brow, hands,
+    wave, thumb, jig (belly jiggle 0..1), pat (belly pat phase or None), breath, notes, scarf (unused), mouth"""
+    X, face = P["X"], P["face"]
+    F = -face
+    t = P["t"]
+    bob = P.get("bob", 0.0)
+    lean = P.get("lean", 0.0)
+    walk = P.get("walk")
+    amp = P.get("amp", 0.0)
+    jig = P.get("jig", 0.0)
+
+    def W(lx, ly, k=1.0):
+        return (X + F * (lx + lean * k * max(0, -ly - 10) / 28.0), TOP + ly + bob * (1 if ly < -8 else 0.3))
+
+    def Ws(pts, k=1.0):
+        return [W(x, y, k) for x, y in pts]
+
+    # wobble of the belly: rises/falls and squashes with the bounce
+    bw = 0.9 * math.sin(t * W0 * 2 + 0.6) * (0.5 + jig) + (1.3 * amp * math.sin(walk * 2 + 1.0) if walk is not None else 0)
+    pat = P.get("pat")
+    if pat is not None:
+        bw += 0.9 * max(0, math.sin(pat * 2 * math.pi * 2 - 0.4))
+
+    # ---------------- legs / shoes
+    if walk is not None:
+        f1 = (4.4 * math.sin(walk), max(0, math.cos(walk)) * 3.0)
+        f2 = (4.4 * math.sin(walk + math.pi), max(0, math.cos(walk + math.pi)) * 3.0)
+    else:
+        f1, f2 = (3.2, 0), (-3.6, 0)
+    for (fx, lift), far in ((f2, True), (f1, False)):
+        sk = (232, 176, 138) if far else SKIN
+        sh_c, sh_d = (SHOE_D, (52, 58, 74)) if far else (SHOE, SHOE_D)
+        c.cap(W(fx * 0.5 - 0.4, -12.6), W(fx - 0.4, -6.6 - lift), 4.6, sk, ow=0.9)
+        c.cap(W(fx - 0.4, -7.4 - lift), W(fx - 0.4, -4.6 - lift), 4.9, (250, 250, 250), ow=0.7)
+        c.poly(Ws([(fx - 4.4, -5.6 - lift), (fx + 1.6, -5.8 - lift), (fx + 3.6, -3.8 - lift), (fx + 7.6, -3.0 - lift), (fx + 8.2, -1.4 - lift), (fx + 8.0, -0.2 - lift), (fx - 4.8, -0.2 - lift)]), sh_c, ow=1.0)
+        c.poly(Ws([(fx - 4.8, -1.6 - lift), (fx + 8.2, -1.6 - lift), (fx + 8.0, -0.2 - lift), (fx - 4.8, -0.2 - lift)]), (250, 250, 250), ow=0.6)
+        c.line(Ws([(fx + 2.4, -4.6 - lift), (fx + 4.4, -3.6 - lift)]), 0.4, (240, 240, 250))
+        c.line(Ws([(fx + 3.2, -5.2 - lift), (fx + 5.2, -4.0 - lift)]), 0.4, (240, 240, 250))
+    # baggy shorts
+    c.poly(Ws([(-9.4, -22), (11.2, -22), (13.6, -12.4 + bw * 0.1), (9.0, -9.0), (4.4, -9.4), (0.6, -11.4), (-3.6, -9.2), (-9.6, -10.4), (-11.6, -15)]), SHORTS, ow=1.3)
+    c.poly(Ws([(-9.4, -22), (-3, -22), (-4, -10.2), (-9.6, -10.4), (-11.6, -15)]), SHORTS_D, ol=None)
+    c.line(Ws([(-8, -10.8), (-2, -12.4), (3, -12)]), 0.45, SHORTS_D)
+    c.line(Ws([(5.6, -10.2), (7.2, -8.2), (9.2, -9.4)]), 0.5, SHORTS_D)  # torn hem
+
+    # ---------------- far arm
+    hands = P.get("hands", "belt")
+    sw = math.sin(walk) if walk is not None else 0
+    sh_far = W(-4.0, -33)
+    if hands == "swing":
+        hf = W(-6 + 6.0 * sw, -17.5)
+    elif hands == "hips":
+        hf = W(-13.0, -23.4)
+    elif hands == "up":
+        hf = W(-6.0, -42)
+    else:
+        hf = W(-12.4, -19.0)
+    e, h = ik(sh_far, hf, 8.0, 8.0, False)
+    c.cap(sh_far, e, 6.0, (232, 176, 138), ow=0.9)
+    c.cap(e, h, 5.4, (232, 176, 138), ow=0.9)
+    c.disc(*h, 3.0, (232, 176, 138), ow=0.8)
+
+    # ---------------- shirt flap behind the back
+    flap = [(-6, -36), (-13.5, -33), (-15.6, -24 + bw * 0.5), (-13.6, -15.6), (-8.6, -17.6), (-6, -26)]
+    c.poly(Ws(flap), SHIRT, ow=1.2)
+    c.line(Ws([(-11.4, -31), (-12.6, -24), (-11.4, -18)]), 0.5, SHIRT_D)
+
+    # ---------------- huge belly (jiggles) and chest
+    bcx, bcy = 6.6, -22.2
+    rx_, ry_ = 18.6 + bw * 0.5, 13.0 - bw * 0.4
+    belly = ellpts(bcx, bcy, rx_, ry_, 40)
+    chest = ellpts(-0.5, -33.6, 11.6, 6.4, 24)
+    sag = ellpts(bcx + 2.0, bcy + 6.8, 14.6, 5.8 + bw * 0.2, 28)
+    c.blob([Ws(chest), Ws(belly), Ws(sag)], SKIN, ow=1.4)
+    # warm rim shading along the lower edge, lighter big highlight on the front
+    c.layer_alpha(lambda cc: cc.poly(Ws(ellpts(bcx + 1.6, bcy + 3.4, rx_ - 1.2, ry_ - 3.2, 34, 0.2)), SKIN_D, ol=None), 70)
+    c.poly(Ws(ellpts(bcx + 5.2, bcy - 2.6, 9.6, 8.6 - bw * 0.3, 28)), SKIN_L, ol=None)
+    c.line(Ws([(bcx - 15.6, bcy + 3.0), (bcx - 13.4, bcy + 8.0), (bcx - 8, bcy + 12.2), (bcx + 2, bcy + 14.2 - bw * 0.3)]), 0.8, RIM)
+    # belly button + a few chest hairs/freckles
+    c.ell(*W(bcx + 14.6, bcy + 1.2), 1.0, 1.7, 0.2, (196, 102, 74), ol=(150, 70, 52, 255), ow=0.4)
+    for dx, dy in ((-3, -9.6), (1, -8.8), (4.4, -9.8), (-1.6, -7.4), (7, -8.4)):
+        c.disc(*W(dx, dy - 15.5), 0.45, (176, 100, 80), ol=None)
+    # open white shirt: near side, hanging off the shoulder
+    c.poly(Ws([(2.0, -39), (9.4, -37.8), (11.2, -31.4), (8.6, -24.2 + bw * 0.5), (4.4, -22.8), (2.0, -30)]), SHIRT, ow=1.2)
+    c.line(Ws([(5.4, -36), (7.4, -30), (6.4, -25)]), 0.5, SHIRT_D)
+
+    # ---------------- near arm (white sleeve)
+    sh = W(1.0, -33.6)
+    if hands == "swing":
+        hn = W(0 - 6.0 * sw, -17.5)
+    elif hands == "hips":
+        hn = W(11.0, -21.0)
+    elif hands == "up":
+        hn = W(14.0, -46 + 2 * math.sin(t * W0 * 2)) if P.get("wave") else W(16.0, -38)
+    elif hands == "fist":
+        hn = W(14.0, -46 + 1.6 * math.sin(t * W0 * 3))
+    elif hands == "pat":
+        k = abs(math.sin((pat or 0) * 2 * math.pi * 2 - 0.4))
+        hn = W(19.4 - 1.4 * k, -22.6 + 0.6 * k)
+    else:
+        hn = W(18.4, -17.0 + 0.5 * math.sin(t * W0))
+    e, h = ik(sh, hn, 8.6, 8.4, False)
+    c.cap(sh, e, 7.0, (240, 196, 150), ow=1.0)
+    c.cap(e, h, 6.0, (240, 196, 150), ow=1.0)
+    c.cap(sh, (sh[0] * 0.4 + e[0] * 0.6, sh[1] * 0.4 + e[1] * 0.6), 8.6, SHIRT, ow=1.0)  # short sleeve
+    c.disc(*h, 3.4, SKIN, ow=1.0)
+    for i in range(3):
+        c.line([(h[0] + F * (0.5 + i * 0.9), h[1] - 1.2), (h[0] + F * (0.8 + i * 0.9), h[1] + 1.5)], 0.35, SKIN_D)
+    if hands == "up" and P.get("thumb"):
+        c.cap(h, (h[0] + F * 0.2, h[1] - 4.8), 2.3, SKIN, ow=0.8)
+    if hands == "fist":
+        c.disc(h[0], h[1], 3.7, SKIN, ow=1.0)
+
+    # ---------------- head
+    tilt = P.get("tilt", 0.0)
+    nk = (1.6, -37)
+    ct, st = math.cos(tilt), math.sin(tilt)
+
+    def H(lx, ly, k=1.0):
+        dx, dy = lx - nk[0], ly - nk[1]
+        return W(nk[0] + dx * ct - dy * st, nk[1] + dx * st + dy * ct, k)
+
+    def Hs(pts):
+        return [H(x, y) for x, y in pts]
+
+    # double chin and jaw
+    c.blob([Hs(ellpts(2.4, -43.6, 15.4, 13.2, 36)), Hs(ellpts(5.6, -34.6, 11.2, 5.8, 22)), Hs(ellpts(7.0, -31.4, 8.0, 3.6, 18))], SKIN, ow=1.4)
+    c.line(Hs([(-3.6, -37.6), (2.0, -34.2), (8.6, -35.0), (12.4, -37.4)]), 0.8, RIM)
+    c.line(Hs([(0.6, -31.8), (6.4, -29.6), (12.0, -31.4)]), 0.7, RIM)
+    # ear
+    c.ell(*H(-5.2, -42.2), 2.2, 3.0, 0, SKIN, ow=1.0)
+    c.line(Hs([(-5.6, -43.4), (-4.8, -41.4)]), 0.4, SKIN_D)
+    # cheek blush
+    c.layer_alpha(lambda cc: cc.disc(*H(4.2, -38.2), 4.0, BLUSHC, ol=None), 170)
+    c.layer_alpha(lambda cc: cc.disc(*H(1.8, -38.0), 0.4, SKIN_D, ol=None), 0)
+    # eye
+    bliss = P.get("bliss", 0.0)
+    blink = P.get("blink", False)
+    ex, ey = 5.2, -43.6
+    look = P.get("look", 0.0)
+    if bliss > 0.5 or blink:
+        c.line([H(ex - 3.8, ey + 0.8), H(ex, ey - 2.6), H(ex + 3.8, ey + 0.8)], 1.2, INK)
+    else:
+        c.ell(*H(ex, ey), 4.8, 5.2, 0, WHITE_, ow=1.0)
+        c.disc(*H(ex + 1.6 + look, ey + 1.0), 2.3, (104, 84, 36), ol=INK, ow=0.5)
+        c.disc(*H(ex + 1.6 + look, ey + 1.0), 1.15, INK, ol=None)
+        c.disc(*H(ex + 2.4 + look, ey + 0.3), 0.8, (255, 255, 255), ol=None)
+        # heavy sleepy upper lid
+        c.poly(Hs([(ex - 5.0, ey - 0.6), (ex - 3.0, ey - 3.8), (ex + 1.0, ey - 5.0), (ex + 4.4, ey - 4.0), (ex + 5.0, ey - 0.8), (ex + 2.4, ey - 1.8), (ex - 1.2, ey - 2.2)]), SKIN, ow=0.9)
+    bt = P.get("brow", 0.0)
+    # droopy, worried brow: high at the nose end, falling away outside
+    c.poly(Hs([(ex - 6.0, ey - 5.0 + bt * 0.7), (ex - 1.6, ey - 7.4 - bt), (ex + 4.0, ey - 9.0 - bt), (ex + 6.6, ey - 7.8), (ex + 5.0, ey - 6.4 - bt * 0.4), (ex + 0.6, ey - 6.4 - bt * 0.4), (ex - 4.6, ey - 3.4)]), HAIR_D, ow=0.8)
+    # big red nose
+    c.disc(*H(14.6, -40.2), 4.1, NOSEC, ow=1.2)
+    c.disc(*H(15.4, -41.7), 1.1, (255, 200, 196), ol=None)
+    c.disc(*H(13.6, -38.6), 0.55, (150, 40, 44), ol=None)
+    # mouth: flat/grumpy, or a wide happy open one
+    mo = P.get("mouth", 0.0)
+    if mo > 0.5:
+        c.poly(Hs([(6.6, -34.6), (12.6, -34.8), (12.0, -31.0), (9.4, -30.0), (7.2, -31.4)]), (130, 36, 44), ow=0.9)
+        c.poly(Hs([(7.2, -34.4), (12.0, -34.6), (11.8, -33.2), (7.6, -33.0)]), (255, 255, 255), ol=None)
+    else:
+        c.line(Hs([(6.4, -33.8), (9.4, -33.2), (12.4, -34.2)]), 1.0, (160, 70, 70))
+        c.poly(Hs([(6.6, -33.0), (12.4, -33.2), (11.6, -31.0), (8.0, -30.6)]), SKIN_L, ol=None)
+    # tufts of dark curly hair
+    hr = P.get("hat", 0.0)
+    # big swept-up wavy hair: a mass with large lobes, not tiny curls
+    sw_ = 0.6 * math.sin(t * W0)
+    c.poly(Hs(ellpts(-1.0, -52.0 + hr, 14.0, 6.6, 26)), HAIR, ow=1.2)
+    lobes = [(-9.4, -50.4, 5.4), (-6.4, -55.0, 5.8), (-1.0, -58.4, 6.2), (5.0, -59.6, 6.0), (10.4, -57.2, 5.2), (14.0, -52.6, 4.2)]
+    for i, (cx_, cy_, r_) in enumerate(lobes):
+        c.disc(*H(cx_ + (sw_ if i > 2 else 0), cy_ + hr), r_, HAIR, ow=1.1)
+    # a big swirling curl at the front of the quiff
+    c.disc(*H(15.4 + sw_, -57.0 + hr), 3.6, HAIR, ow=1.0)
+    c.disc(*H(15.4 + sw_, -57.0 + hr), 1.5, HAIR_D, ol=None)
+    # sideburn / hair behind the ear
+    c.poly(Hs([(-10.4, -52 + hr), (-12.6, -44), (-9.6, -37.4), (-7.0, -40.6), (-7.4, -48)]), HAIR, ow=1.1)
+    # highlights follow the waves
+    for (cx_, cy_, r_) in lobes[:5]:
+        c.line([H(cx_ - r_ * 0.55, cy_ + 0.8 + hr), H(cx_ - r_ * 0.1, cy_ - r_ * 0.6 + hr), H(cx_ + r_ * 0.5, cy_ - r_ * 0.3 + hr)], 0.55, HAIR_L)
+    c.line([H(-10, -52 + hr), H(-4, -54.4 + hr), H(3, -54.8 + hr), H(9, -53 + hr)], 0.6, HAIR_D)
+
+    # ---------------- effects
+    br = P.get("breath")
+    if br is not None:
+        for i in range(2):
+            u = (br + i * 0.5) % 1
+            bx, by = 19.4 + 9 * u, -38.0 - 8 * u
+            r = 1.6 + 3.8 * u
+            a = int(220 * (1 - u) ** 1.4 * min(1, u * 8))
+            c.layer_alpha(lambda cc, bx=bx, by=by, r=r: cc.disc(*H(bx, by), r, (250, 252, 255), ol=(176, 196, 220, 255), ow=0.5), a)
+    for i, (nx, ny, u) in enumerate(P.get("notes", [])):
+        c.layer_alpha(lambda cc, nx=nx, ny=ny: (cc.disc(*W(nx, ny), 2.3, (240, 90, 150), ol=INK, ow=0.5),
+                                                  cc.cap(W(nx + 2.1, ny), W(nx + 2.1, ny - 8), 1.1, (240, 90, 150), ol=INK, ow=0.4),
+                                                  cc.cap(W(nx + 2.1, ny - 8), W(nx + 5.4, ny - 5.6), 1.1, (240, 90, 150), ol=INK, ow=0.4)), int(235 * (1 - u)))
+    return dict(src=W(14.2, -11.4), head=H(0, -44))

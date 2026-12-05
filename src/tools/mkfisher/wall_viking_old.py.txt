@@ -1,0 +1,256 @@
+"""Original character for the progress bar: a short, grumpy-cheerful wanderer with a red woolly hat and a
+ginger braided beard, standing on the edge of a huge ice wall. y=0 is the water, the wall top is y=-52."""
+import math
+from rig import *
+
+TOP = -40.0
+WALL_X0 = -39.0
+ICE, ICE_L, ICE_D, ICE_X = (170, 214, 238), (214, 240, 252), (112, 164, 204), (84, 130, 176)
+SNOW = (248, 251, 255)
+HATC, HATC_D = (214, 56, 62), (160, 34, 44)
+CREAM = (250, 240, 214)
+CLOAK, CLOAK_D, CLOAK_L = (128, 88, 54), (92, 60, 36), (156, 112, 72)
+TROU, TROU_D = (76, 96, 120), (54, 70, 92)
+BOOTC, BOOTC_D = (88, 56, 34), (58, 36, 22)
+SCARF, SCARF_D = (40, 170, 176), (24, 120, 130)
+BEARD, BEARD_L, BEARD_D = (226, 112, 40), (255, 168, 80), (176, 76, 24)
+SKINC, NOSEC, BLUSHC = (248, 188, 146), (238, 104, 100), (244, 128, 124)
+GOLD = (250, 200, 60)
+BAND = (60, 120, 220)
+
+
+def wall(c):
+    # mist at the foot, drawn later by mist()
+    x0, x1 = WALL_X0, 124
+    c.poly([(x0, TOP), (x1, TOP), (x1, 18), (x0 + 3, 18), (x0 - 0.5, 8), (x0 + 0.6, -10), (x0 - 0.4, -30)], ICE, ow=1.3)
+    # light edge strip on the left face + strata
+    c.poly([(x0 + 0.5, TOP + 2), (x0 + 6, TOP + 2), (x0 + 6.5, 16), (x0 + 3.2, 16), (x0 + 0.2, 6), (x0 + 1.0, -10)], ICE_L, ol=None)
+    for i, y in enumerate((-40, -27, -13, 0, 11)):
+        c.line([(x0 + 1 + (i % 2), y), (x0 + 36 + 8 * i, y + 0.8), (x0 + 70, y - 0.5)], 0.55, ICE_D)
+    for x, y0, y1 in ((x0 + 14, TOP + 3, -33), (x0 + 30, -36, -18), (x0 + 22, -17, 2), (x0 + 48, TOP + 3, -26), (x0 + 58, -24, 4), (x0 + 76, -44, -20), (x0 + 90, -28, 0)):
+        c.line([(x, y0), (x + 1.2, (y0 + y1) / 2), (x - 0.6, y1)], 0.5, ICE_D)
+    # cracks
+    c.line([(x0 + 40, -20), (x0 + 44, -14), (x0 + 42, -9), (x0 + 47, -2)], 0.7, ICE_X)
+    c.line([(x0 + 44, -14), (x0 + 50, -15)], 0.5, ICE_X)
+    # snow cap on top
+    c.poly([(x0 - 1.4, TOP - 2.6), (x1, TOP - 2.6), (x1, TOP + 2.2)] +
+           [(x0 + 3 + i * 7, TOP + 2.4 + (2.0 if i % 2 else 0.4)) for i in range(int((x1 - x0) / 7), -1, -1) if x0 + 3 + i * 7 < x1] +
+           [(x0 - 1.4, TOP + 3)], SNOW, ow=1.0)
+    # icicles under the left edge
+    for dx, ln in ((3, 9), (9.5, 5), (14, 7.5)):
+        c.poly([(x0 + dx - 1.5, TOP + 2.5), (x0 + dx + 1.5, TOP + 2.5), (x0 + dx, TOP + 2.5 + ln)], ICE_L, ow=0.6)
+
+
+def mist(c):
+    c.layer_alpha(lambda cc: [cc.disc(x, 12 + dy, r, (240, 248, 255), ol=None) for x, dy, r in
+                              ((-33, 0, 9), (-22, 3, 11), (-8, 1, 9), (6, 4, 12), (22, 2, 10), (-42, 5, 7))], 120)
+
+
+def ellpts(cx, cy, rx, ry, n=28, a0=0.0):
+    return [(cx + math.cos(a0 + i / n * 2 * math.pi) * rx, cy + math.sin(a0 + i / n * 2 * math.pi) * ry) for i in range(n)]
+
+
+TUNIC, TUNIC_D, TUNIC_S = (222, 74, 58), (176, 46, 42), (252, 232, 190)
+STEEL_H, STEEL_L, STEEL_D = (168, 178, 196), (214, 222, 236), (112, 122, 142)
+HORN, HORN_D = (250, 240, 210), (206, 190, 150)
+CAPE, CAPE_D = (60, 92, 168), (40, 64, 124)
+LEATH = (120, 76, 42)
+
+
+def draw_man(c, P):
+    """A jolly pot-bellied wanderer in a horned helmet. P keys: X, face (+1 left, -1 right, cos for turns), t,
+    walk (phase or None), amp, bob, lean, tilt, bliss, blink, brow, hands ('belt'|'hips'|'up'|'swing'|'fist'),
+    scarf (cape phase), breath, notes."""
+    X, face = P["X"], P["face"]
+    F = -face
+    t = P["t"]
+    bob = P.get("bob", 0.0)
+    lean = P.get("lean", 0.0)
+    walk = P.get("walk")
+    amp = P.get("amp", 0.0)
+
+    def W(lx, ly, k=1.0):
+        return (X + F * (lx + lean * k * max(0, -ly - 10) / 26.0), TOP + ly + bob * (1 if ly < -8 else 0.3))
+
+    def Ws(pts, k=1.0):
+        return [W(x, y, k) for x, y in pts]
+
+    # ---------------- feet / legs
+    if walk is not None:
+        f1 = (4.8 * math.sin(walk), max(0, math.cos(walk)) * 3.2)
+        f2 = (4.8 * math.sin(walk + math.pi), max(0, math.cos(walk + math.pi)) * 3.2)
+    else:
+        f1, f2 = (3.6, 0), (-3.4, 0)
+    for (fx, lift), far in ((f2, True), (f1, False)):
+        bc, tc = (BOOTC_D, TROU_D) if far else (BOOTC, TROU)
+        c.cap(W(-0.5 + (0 if far else 1.2), -13), W(fx - 0.6, -6.2 - lift), 5.6, tc, ow=0.9)
+        c.poly(Ws([(fx - 4.2, -6.4 - lift), (fx + 2.0, -6.6 - lift), (fx + 3.6, -3.6 - lift), (fx + 7.4, -2.6 - lift), (fx + 7.8, -0.2 - lift), (fx - 4.6, -0.2 - lift)]), bc, ow=1.0)
+        c.poly(Ws([(fx - 4.6, -1.2 - lift), (fx + 7.8, -1.2 - lift), (fx + 7.8, -0.2 - lift), (fx - 4.6, -0.2 - lift)]), INK, ol=None)
+        c.poly(Ws([(fx - 4.4, -6.4 - lift), (fx + 2.2, -6.6 - lift), (fx + 2.2, -8.2 - lift), (fx - 4.4, -8.2 - lift)]), CREAM, ow=0.6)
+
+    # ---------------- far arm
+    hands = P.get("hands", "belt")
+    sw = math.sin(walk) if walk is not None else 0
+    sh_far = W(-1.0, -26)
+    if hands == "swing":
+        hf = W(-3 + 5.5 * sw, -15.5)
+    elif hands == "hips":
+        hf = W(-9.6, -17.5)
+    elif hands == "up":
+        hf = W(-3.0, -40)
+    else:
+        hf = W(8.0, -13.5)
+    e, h = ik(sh_far, hf, 7.0, 7.0, False)
+    c.cap(sh_far, e, 5.0, TUNIC_D, ow=0.8)
+    c.cap(e, h, 4.6, TUNIC_D, ow=0.8)
+    c.disc(*h, 2.3, SKINC, ow=0.8)
+
+    # ---------------- cape (behind)
+    sc = P.get("scarf", t * 8.377580409572781)
+    wob = 2.4 * math.sin(sc) + 0.9 * walk_gust(walk, amp)
+    cape = [(-4, -30), (-11, -29.4 + wob * 0.3), (-18 - wob * 0.4, -23 + wob), (-21 - wob * 0.5, -14 + wob * 1.3), (-14, -13.4 + wob * 0.8),
+            (-8.6, -15.4 + wob * 0.3), (-5, -20)]
+    c.poly(Ws(cape), CAPE, ow=1.2)
+    c.line(Ws([(-9, -27), (-13.5, -20 + wob * 0.6), (-14.4, -15 + wob)]), 0.6, CAPE_D)
+
+    # ---------------- pot belly + chest
+    cl = 0.5 * math.sin(t * 4.188790204786391 + 1)
+    shoulders = ellpts(-0.4, -26.2, 9.4, 5.6, 22)
+    belly = ellpts(3.2, -18.6 + cl * 0.2, 14.4, 12.2, 34)
+    c.blob([Ws(shoulders), Ws(belly)], TUNIC, ow=1.35)
+    for yy in (-27.4, -23.2, -19.0, -14.8):  # cream stripes bending round the belly
+        dyc = (yy + 18.6) / 12.2
+        if abs(dyc) < 0.96:
+            half = 14.4 * math.sqrt(1 - dyc * dyc)
+        else:
+            continue
+        pts = [(3.2 - half + 0.7 + i / 10 * (2 * half - 1.4), yy + 1.6 * (1 - ((i / 10 * 2 - 1) ** 2))) for i in range(11)]
+        c.line(Ws(pts), 1.5, TUNIC_S)
+    c.poly(Ws(ellpts(9.4, -23.4, 3.6, 2.2, 14, -0.5)), (250, 120, 100), ol=None)
+    # belt under the belly + straining gold buckle
+    c.poly(Ws([(-10.4, -12.6), (-3, -10.6), (6, -9.8), (13.4, -11.2), (16.6, -13.4), (16.2, -16.0), (13, -14.0), (6, -12.6), (-3, -13.2), (-10.6, -15.2)]), LEATH, ow=0.9)
+    c.poly(Ws([(11.0, -17.4), (16.4, -17.0), (16.6, -11.0), (11.4, -10.6)]), GOLD, ow=0.8)
+    c.poly(Ws([(12.4, -15.6), (15.0, -15.4), (15.0, -12.6), (12.6, -12.4)]), LEATH, ol=None)
+    # fur collar
+    c.ell(*W(0.6, -29.2), 9.4, 3.4, 0, CREAM, ow=1.0)
+    for i in range(7):
+        a = i / 6
+        c.disc(*W(-8 + 16 * a, -28.6 + 1.2 * math.sin(a * 9)), 1.8, CREAM, ol=INK, ow=0.45)
+
+    # ---------------- near arm
+    sh = W(2.0, -26.5)
+    if hands == "swing":
+        hn = W(2 - 5.5 * sw, -15.5)
+    elif hands == "hips":
+        hn = W(13.8, -17.4)
+    elif hands == "up":
+        hn = W(12.5, -42 + 2 * math.sin(t * 8.377580409572781)) if P.get("wave") else W(14, -35)
+    elif hands == "fist":
+        hn = W(13, -42 + 1.4 * math.sin(t * 12.566370614359172))
+    else:
+        hn = W(13.6, -14.2 + 0.4 * math.sin(t * 4.188790204786391))
+    e, h = ik(sh, hn, 7.6, 7.4, False)
+    c.cap(sh, e, 5.8, TUNIC, ow=0.9)
+    c.cap(e, h, 5.2, TUNIC, ow=0.9)
+    c.poly(Ws([(0, 0)]), TUNIC, ol=None) if False else None
+    c.disc(*h, 2.8, SKINC, ow=0.9)
+    if hands == "up" and P.get("thumb"):
+        c.cap(h, (h[0] + F * 0.3, h[1] - 4.2), 2.0, SKINC, ow=0.7)
+    if hands == "fist":
+        c.disc(h[0], h[1], 3.2, SKINC, ow=0.9)
+
+    # ---------------- head (rotates about the neck)
+    tilt = P.get("tilt", 0.0)
+    nk = (0.8, -29)
+    ct, st = math.cos(tilt), math.sin(tilt)
+
+    def H(lx, ly, k=1.0):
+        dx, dy = lx - nk[0], ly - nk[1]
+        return W(nk[0] + dx * ct - dy * st, nk[1] + dx * st + dy * ct, k)
+
+    def Hs(pts):
+        return [H(x, y) for x, y in pts]
+
+    # side braid under the helmet (behind the head)
+    for i, bxy in enumerate(((-8.4, -35), (-9.2, -31), (-9.6, -27))):
+        c.disc(*H(bxy[0] + 0.4 * math.sin(t * 4.188790204786391 + i), bxy[1]), 2.4, BEARD, ow=0.8)
+    c.disc(*H(-9.6, -24.6), 1.6, BAND, ow=0.6)
+    # head
+    c.poly(Hs(ellpts(1.4, -37.4, 10.4, 9.4, 28)), SKINC, ow=1.35)
+    c.disc(*H(5.0, -33.4), 2.9, BLUSHC, ol=None)
+    # eye
+    bliss = P.get("bliss", 0.0)
+    blink = P.get("blink", False)
+    ex, ey = 6.2, -38.6
+    if bliss > 0.5 or blink:
+        c.line([H(ex - 3.0, ey + 0.6), H(ex, ey - 2.0), H(ex + 3.0, ey + 0.6)], 1.0, INK)
+    else:
+        c.ell(*H(ex, ey), 3.1, 3.6, 0, WHITE_, ow=0.9)
+        c.disc(*H(ex + 1.1, ey + 0.3), 1.7, (60, 110, 190), ol=INK, ow=0.4)
+        c.disc(*H(ex + 1.1, ey + 0.3), 0.8, INK, ol=None)
+        c.disc(*H(ex + 1.7, ey - 0.4), 0.6, (255, 255, 255), ol=None)
+    bt = P.get("brow", 0.0)
+    c.poly(Hs([(ex - 4.2, ey - 4.2 + bt), (ex + 1.4, ey - 6.6 - bt), (ex + 5.0, ey - 5.4), (ex + 4.8, ey - 3.4), (ex + 0.6, ey - 4.2 - bt * 0.4), (ex - 4.0, ey - 2.6 + bt)]), BEARD_D, ow=0.7)
+    # round nose
+    c.disc(*H(12.2, -34.4), 4.3, NOSEC, ow=1.15)
+    c.disc(*H(13.2, -36.0), 1.2, (255, 214, 206), ol=None)
+
+    # beard: full, curly, scalloped, resting on the belly
+    scal = []
+    outline = [(-3.0, -35.0), (-3.6, -29.0), (-3.0, -23.6), (0.4, -19.2), (5.0, -17.4), (9.6, -18.4), (13.4, -21.6), (15.2, -25.4), (14.6, -29.2), (10.6, -31.4), (5.0, -33.6)]
+    c.poly(Hs(outline), BEARD, ow=1.35)
+    for (cx_, cy_, r_) in ((-2.4, -26.0, 3.2), (-1.0, -21.4, 3.4), (2.6, -18.6, 3.5), (7.0, -17.8, 3.6), (11.2, -19.6, 3.4), (14.0, -23.2, 3.2)):
+        c.disc(*H(cx_, cy_), r_, BEARD, ow=1.0)
+    for (cx_, cy_, r_) in ((-1.0, -24.6, 1.8), (3.0, -21.0, 2.2), (8.4, -21.6, 2.0), (12.2, -25.2, 1.6)):
+        c.line([H(cx_ - r_, cy_), H(cx_, cy_ - r_ * 0.6), H(cx_ + r_, cy_ + r_ * 0.2)], 0.55, BEARD_L)
+        c.line([H(cx_ - r_ * 0.9, cy_ + 2.6), H(cx_, cy_ + 3.5), H(cx_ + r_ * 0.7, cy_ + 2.4)], 0.5, BEARD_D)
+    # handlebar moustache with a curl
+    c.cap(H(8.0, -30.0), H(13.2, -28.6), 4.4, BEARD_L, ow=1.0)
+    mus = [(13.2, -28.6), (16.8, -29.8), (18.4, -33.0), (16.2, -35.4), (14.0, -33.8), (15.0, -32.0)]
+    for i in range(len(mus) - 1):
+        wd = 4.2 - i * 0.55
+        c.cap(H(*mus[i]), H(*mus[i + 1]), max(1.4, wd), BEARD_L, ow=0.9)
+    c.cap(H(8.0, -30.0), H(2.6, -29.2), 3.6, BEARD_L, ow=0.9)
+    c.line([H(5.0, -29.6), H(12.0, -28.6)], 0.5, BEARD_D)
+    # little open smile under the moustache
+    c.poly(Hs([(8.0, -26.6), (11.6, -26.2), (10.6, -23.8), (8.6, -23.8)]), (120, 30, 40), ow=0.6)
+    # horned helmet
+    hb = P.get("hat", 0.0)
+    dome = [(-9.6, -39.6 + hb), (-10.2, -46 + hb), (-6.2, -51.4 + hb), (1.0, -53.6 + hb), (8.0, -51.2 + hb), (11.6, -45.6 + hb), (11.8, -40.4 + hb)]
+    # far horn first (behind the dome), then the dome, then the near horn
+    def horn(side):
+        bx, by = (-8.6, -46.6) if side else (6.4, -49.4)
+        pts = [(bx, by), (bx + (-7.4 if side else 2.4), by - 1.6), (bx + (-10.6 if side else 5.4), by - 7.4), (bx + (-9.0 if side else 6.0), by - 14.2), (bx + (-5.4 if side else 3.2), by - 18.4)]
+        for i in range(len(pts) - 1):
+            c.cap(H(pts[i][0], pts[i][1] + hb), H(pts[i + 1][0], pts[i + 1][1] + hb), max(1.2, 5.2 - i * 1.2), HORN, ow=1.0)
+        c.line([H(pts[1][0] + 0.8, pts[1][1] - 1.2 + hb), H(pts[2][0] + 0.8, pts[2][1] + hb), H(pts[3][0] + 0.6, pts[3][1] + 1.0 + hb)], 0.55, HORN_D)
+    horn(False)
+    c.poly(Hs(dome), STEEL_H, ow=1.35)
+    c.poly(Hs([(-9.8, -41 + hb), (-10.0, -46 + hb), (-6.2, -50 + hb), (-4.0, -42 + hb)]), STEEL_D, ol=None)
+    c.poly(Hs([(-2.0, -51.6 + hb), (3.0, -52 + hb), (7.0, -49.6 + hb), (0.6, -48 + hb)]), STEEL_L, ol=None)
+    c.poly(Hs([(-10.2, -38.4 + hb), (12.2, -39.2 + hb), (12.0, -42.8 + hb), (-10.4, -42.2 + hb)]), STEEL_D, ow=1.1)
+    for rx_ in (-6.6, -1.0, 4.6, 9.6):
+        c.disc(*H(rx_, -40.6 + hb), 0.9, STEEL_L, ow=0.4)
+    horn(True)
+
+    # ---------------- effects
+    br = P.get("breath")
+    if br is not None:
+        for i in range(2):
+            u = (br + i * 0.5) % 1
+            bx, by = 17.5 + 9 * u, -30.0 - 8 * u
+            r = 1.6 + 3.8 * u
+            a = int(220 * (1 - u) ** 1.4 * min(1, u * 8))
+            c.layer_alpha(lambda cc, bx=bx, by=by, r=r: cc.disc(*H(bx, by), r, (250, 252, 255), ol=(176, 196, 220, 255), ow=0.5), a)
+    for i, (nx, ny, u) in enumerate(P.get("notes", [])):
+        c.layer_alpha(lambda cc, nx=nx, ny=ny: (cc.disc(*W(nx, ny), 2.3, (240, 90, 150), ol=INK, ow=0.5),
+                                                  cc.cap(W(nx + 2.1, ny), W(nx + 2.1, ny - 8), 1.1, (240, 90, 150), ol=INK, ow=0.4),
+                                                  cc.cap(W(nx + 2.1, ny - 8), W(nx + 5.4, ny - 5.6), 1.1, (240, 90, 150), ol=INK, ow=0.4)), int(235 * (1 - u)))
+    return dict(src=W(14.8, -10.6), head=H(0, -38))
+
+
+WHITE_ = (255, 255, 255)
+
+
+def walk_gust(walk, amp):
+    return 0.0 if walk is None else amp * math.sin(walk * 2)

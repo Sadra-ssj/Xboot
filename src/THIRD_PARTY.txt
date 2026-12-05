@@ -1,0 +1,12 @@
+Third-party software shipped inside Xboot
+=========================================
+
+Ventoy 1.1.18 (Windows package, unmodified files)
+  Copyright (c) Ventoy authors. Licensed under the GNU General Public License v3.
+  Website:  https://www.ventoy.net
+  Source:   https://github.com/ventoy/Ventoy
+  Used for the "Multi-ISO" drive type. Xboot unpacks the package to its cache
+  folder and runs Ventoy2Disk.exe; no file of it is modified.
+  The GPLv3 text is at https://www.gnu.org/licenses/gpl-3.0.txt
+
+Roboto (Regular, Bold) - Apache License 2.0, Google.
