@@ -242,7 +242,7 @@ func (g *guiApp) drawSetupSheet(c *canvas, l *layout, card rc) {
 		}
 		desc := o.desc
 		if i == 2 {
-			desc = "Made now, named \"". Off: setup asks you for a name."
+			desc = "Made now, named \"" + g.userName() + "\". Off: setup asks you for a name."
 		}
 		if i == 3 {
 			desc = "Same language, keyboard and time format as this PC (" + g.locale + ")."
