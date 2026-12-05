@@ -17,6 +17,11 @@ jobs:
           mkdir -p src
           unzip -o Xboot_source.zip -d src
 
+      - name: Apply approved changes
+        run: |
+          # Change 1: gui_windows.go
+          sed -i 's/if g.opt\[2\] || g.opt\[1\] { \/\/ skipping the online account needs a local one/if g.opt[2] { \/\/ only when a ready-made local account is asked for/' src/gui_windows.go
+
       - name: Commit
         run: |
           git config user.name "actions"
