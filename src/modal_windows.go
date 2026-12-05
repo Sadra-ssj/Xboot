@@ -19,9 +19,9 @@ type setupOpt struct{ title, desc string }
 
 var setupOpts = [7]setupOpt{
 	{"Skip hardware requirements", "Windows 11 will not check TPM 2.0, Secure Boot, RAM, CPU or storage."},
-	{"No internet, Wi-Fi or online account is asked (also on Surface). Setup asks you for a user name, unless the next option is on.", "No internet, Wi-Fi or online account is asked (also on Surface). Needs a local account, so one is created automatically (named after this PC's user)."},
-	{"Make the account now, named after the user of this PC, so setup asks nothing.", "An offline account named after the user of this PC."},
-	{"Use this PC's regional settings", "Same language, keyboard and time format as this PC."},
+	{"Skip Microsoft account and network", "No internet, Wi-Fi or online account is asked (also on Surface). Setup asks you for a user name, unless the next option is on."},
+	{"Create a local account", "Make the account now, named after the user of this PC, so setup asks nothing."},
+	{"Use this PC's regional settings", "Same language, keyboards, formats and time zone as this PC."},
 	{"Skip privacy questions", "No data-collection questions after the installation."},
 	{"Turn off BitLocker auto-encryption", "The new system drive stays unencrypted."},
 	{"Keep only Windows Pro and Enterprise", "Setup offers just these two (others are left out). Much faster for All-in-One ISOs."},
@@ -99,7 +99,7 @@ func (g *guiApp) closeModal() {
 }
 
 // modalTick runs on timer 3: repaint while animating, stop when settled.
-func (g *guiApp) modalTick() {
+func (m *guiApp) modalTick() {
 	if g.modal.closing && g.modal.settled() {
 		g.modal = modal{}
 	}
@@ -245,7 +245,7 @@ func (g *guiApp) drawSetupSheet(c *canvas, l *layout, card rc) {
 			desc = "Made now, named \"" + g.userName() + "\". Off: setup asks you for a name."
 		}
 		if i == 3 {
-			desc = "Same language, keyboard and time format as this PC (" + g.locale + ")."
+			desc = "Same keyboards, formats and time zone as this PC (" + g.locale + ")."
 		}
 		tc := p.text
 		if g.hover == idOpt0+i {
