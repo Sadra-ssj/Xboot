@@ -1,1 +1,3 @@
-PLACEHOLDER
+//go:build windows
+
+package main
