@@ -1,0 +1,101 @@
+name: Repair source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Restore gui_windows.go from baseline
+        run: |
+          git checkout 49f47d94786832a48e6af9e49fbddeb78e911ab1 -- src/gui_windows.go
+          wc -c src/gui_windows.go
+
+      - name: Apply the two minimal patches
+        run: |
+          python3 << 'PYEOF'
+          p = 'src/gui_windows.go'
+          s = open(p).read()
+
+          old1 = 'if g.opt[2] || g.opt[1] { // skipping the online account needs a local one'
+          new1 = 'if g.opt[2] { // only when a ready-made local account is asked for'
+          assert old1 in s, 'patch 1 anchor not found'
+          s = s.replace(old1, new1)
+
+          old2 = '\t\tif g.opt[3] {\n\t\t\tp.Locale = g.locale\n\t\t}'
+          new2 = ('\t\tif g.opt[3] {\n'
+                  '\t\t\tp.Locale = g.locale\n'
+                  '\t\t\til, sl, tz := pcRegional()\n'
+                  '\t\t\tif il != "" {\n\t\t\t\tp.InputLocales = il\n\t\t\t}\n'
+                  '\t\t\tif sl != "" {\n\t\t\t\tp.SystemLocale = sl\n\t\t\t}\n'
+                  '\t\t\tif tz != "" {\n\t\t\t\tp.TimeZone = tz\n\t\t\t}\n'
+                  '\t\t}')
+          assert old2 in s, 'patch 2 anchor not found'
+          s = s.replace(old2, new2)
+
+          open(p, 'w').write(s)
+          print('gui_windows.go patched')
+          PYEOF
+
+      - name: Ensure pcRegional exists in platform_windows.go
+        run: |
+          python3 << 'PYEOF'
+          p = 'src/platform_windows.go'
+          s = open(p).read()
+          if 'func pcRegional(' in s:
+              print('pcRegional already present, nothing added')
+          else:
+              s += '''
+
+// pcRegional returns this PC's keyboard layouts (joined by ";"), its system
+// locale name, and its Windows time-zone id. Empty strings on any failure.
+func pcRegional() (inputLocales, systemLocale, timeZone string) {
+\tctx, cancel := ctxTimeout(15 * time.Second)
+\tdefer cancel()
+\tconst ps = `((Get-WinUserLanguageList | ForEach-Object { $_.InputMethodTips } | Select-Object -First 5) -join ';'); (Get-WinSystemLocale).Name; (Get-TimeZone).Id`
+\tout, err := runPS(ctx, ps, false)
+\tif err != nil {
+\t\treturn "", "", ""
+\t}
+\tlines := strings.Split(strings.ReplaceAll(out, "\\r\\n", "\\n"), "\\n")
+\tget := func(i int) string {
+\t\tif i < len(lines) {
+\t\t\treturn strings.TrimSpace(lines[i])
+\t\t}
+\t\treturn ""
+\t}
+\treturn get(0), get(1), get(2)
+}
+'''
+              open(p, 'w').write(s)
+              print('pcRegional appended')
+          PYEOF
+
+      - name: Remove the dangerous unzip workflow
+        run: |
+          rm -f .github/workflows/unzip.yml
+
+      - name: Compile check
+        working-directory: src
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+        run: go build -trimpath -ldflags "-H=windowsgui -s -w" -o ../Xboot.exe .
+
+      - name: Commit
+        run: |
+          git config user.name "actions"
+          git config user.email "actions@github.com"
+          rm -f Xboot.exe
+          git add -A src .github/workflows
+          git commit -m "Repair gui_windows.go, keep account and regional fixes, drop unsafe workflow"
+          git push
