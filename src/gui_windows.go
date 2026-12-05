@@ -1328,7 +1328,7 @@ func (g *guiApp) params() (Params, bool) {
 		p.ISO = g.iso
 		p.Win11Bypass = g.opt[0]
 		p.SkipMSA = g.opt[1]
-		if g.opt[2] || g.opt[1] { // skipping the online account needs a local one
+		if g.opt[2] { // only when a ready-made local account is asked for
 			p.LocalUser = g.userName()
 		}
 		if g.opt[3] {
