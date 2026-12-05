@@ -11,71 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Extract
         run: |
           mkdir -p src
           unzip -o Xboot_source.zip -d src
-
-      - name: Apply approved changes
-        run: |
-          python3 << 'PYEOF'
-          import re
-
-          # Change 1: gui_windows.go
-          with open('src/gui_windows.go', 'r') as f:
-              content = f.read()
-          content = content.replace(
-              'if g.opt[2] || g.opt[1] { // skipping the online account needs a local one',
-              'if g.opt[2] { // only when a ready-made local account is asked for'
-          )
-          with open('src/gui_windows.go', 'w') as f:
-              f.write(content)
-
-          # Change 2 (part A): extras.go - reorganize HideLocalAccountScreen
-          with open('src/extras.go', 'r') as f:
-              content = f.read()
-          old_a = '''        if p.SkipMSA || p.LocalUser != "" {
-            w(      <HideLocalAccountScreen>true</HideLocalAccountScreen>)
-            w(      <HideOnlineAccountScreens>true</HideOnlineAccountScreens>)
-        }'''
-          new_a = '''        if p.SkipMSA || p.LocalUser != "" {
-            w(      <HideOnlineAccountScreens>true</HideOnlineAccountScreens>)
-        }
-        if p.LocalUser != "" {
-            w(      <HideLocalAccountScreen>true</HideLocalAccountScreen>)
-        }'''
-          content = content.replace(old_a, new_a)
-
-          # Change 3 (part B): extras.go - remove "User" fallback
-          old_b = '''        user := p.LocalUser
-        if user == "" && p.SkipMSA {
-            user = "User"
-        }
-        if user != "" {'''
-          new_b = '''        user := p.LocalUser
-        if user != "" {'''
-          content = content.replace(old_b, new_b)
-
-          with open('src/extras.go', 'w') as f:
-              f.write(content)
-
-          # Change 4: modal_windows.go - description texts
-          with open('src/modal_windows.go', 'r') as f:
-              content = f.read()
-          content = content.replace(
-              '"Skip Microsoft account and network"',
-              '"No internet, Wi-Fi or online account is asked (also on Surface). Setup asks you for a user name, unless the next option is on."'
-          )
-          content = content.replace(
-              '"Create a local account"',
-              '"Make the account now, named after the user of this PC, so setup asks nothing."'
-          )
-          # Note: the desc line inside if i == 2 block needs special handling
-          with open('src/modal_windows.go', 'w') as f:
-              f.write(content)
-          PYEOF
-
       - name: Commit
         run: |
           git config user.name "actions"
