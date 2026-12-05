@@ -41,8 +41,12 @@ jobs:
           s=open(p).read()
           s=s.replace('"Skip Microsoft account and network"','"No internet, Wi-Fi or online account is asked (also on Surface). Setup asks you for a user name, unless the next option is on."')
           s=s.replace('"Create a local account"','"Make the account now, named after the user of this PC, so setup asks nothing."')
-          old4 = '\t\t\tdesc = "An offline account named \\" + g.userName() + \\" (this PC\'s user)."'
-          new4 = '\t\t\tdesc = "Made now, named \\" + g.userName() + \\". Off: setup asks you for a name."'
+          tab = chr(9)
+          bs = chr(92)
+          q = chr(34)
+          ap = chr(39)
+          old4 = tab*3 + 'desc = "An offline account named ' + bs + q + q + ' + g.userName() + ' + q + bs + q + ' (this PC' + ap + 's user)."'
+          new4 = tab*3 + 'desc = "Made now, named ' + bs + q + q + '. Off: setup asks you for a name."'
           s=s.replace(old4, new4)
           open(p,'w').write(s)
           PYEOF
