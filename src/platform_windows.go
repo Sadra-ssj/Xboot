@@ -825,3 +825,25 @@ func dismDetail(tail []string) string {
 	}
 	return strings.Join(keep, " | ")
 }
+
+// pcRegional returns this PC's keyboard layouts (joined by ";"), its system
+// locale name, and its Windows time-zone id. Empty strings on any failure.
+func pcRegional() (inputLocales, systemLocale, timeZone string) {
+	ctx, cancel := ctxTimeout(15 * time.Second)
+	defer cancel()
+	const ps = `((Get-WinUserLanguageList | ForEach-Object { $_.InputMethodTips } | Select-Object -First 5) -join ';'); (Get-WinSystemLocale).Name; (Get-TimeZone).Id`
+	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	out, err := cmd.Output()
+	if err != nil {
+		return "", "", ""
+	}
+	lines := strings.Split(strings.ReplaceAll(string(out), "\r\n", "\n"), "\n")
+	get := func(i int) string {
+		if i < len(lines) {
+			return strings.TrimSpace(lines[i])
+		}
+		return ""
+	}
+	return get(0), get(1), get(2)
+}
