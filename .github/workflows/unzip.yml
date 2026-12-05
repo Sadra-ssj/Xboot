@@ -1,0 +1,26 @@
+name: Unzip source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract
+        run: |
+          mkdir -p src
+          unzip -o Xboot_source.zip -d src
+
+      - name: Commit
+        run: |
+          git config user.name "actions"
+          git config user.email "actions@github.com"
+          git add src
+          git commit -m "Extract source" || echo "nothing to commit"
+          git push
