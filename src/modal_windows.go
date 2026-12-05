@@ -242,7 +242,7 @@ func (g *guiApp) drawSetupSheet(c *canvas, l *layout, card rc) {
 		}
 		desc := o.desc
 		if i == 2 {
-			desc = "An offline account named \"" + g.userName() + "\" (this PC's user)."
+			desc = "Made now, named \"". Off: setup asks you for a name."
 		}
 		if i == 3 {
 			desc = "Same language, keyboard and time format as this PC (" + g.locale + ")."
