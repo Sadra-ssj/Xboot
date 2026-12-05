@@ -46,7 +46,7 @@ jobs:
           q = chr(34)
           ap = chr(39)
           old4 = tab*3 + 'desc = "An offline account named ' + bs + q + q + ' + g.userName() + ' + q + bs + q + ' (this PC' + ap + 's user)."'
-          new4 = tab*3 + 'desc = "Made now, named ' + bs + q + q + '. Off: setup asks you for a name."'
+          new4 = tab*3 + 'desc = "Made now, named ' + bs + q + q + ' + g.userName() + ' + q + bs + q + '. Off: setup asks you for a name."'
           s=s.replace(old4, new4)
           open(p,'w').write(s)
           PYEOF
