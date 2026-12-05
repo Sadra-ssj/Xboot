@@ -1,3 +1,1 @@
-//go:build windows
-
-package main
+PLACEHOLDER_WILL_BE_REPLACED
