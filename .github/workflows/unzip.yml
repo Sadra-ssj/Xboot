@@ -15,10 +15,31 @@ jobs:
         run: |
           mkdir -p src
           unzip -o Xboot_source.zip -d src
+      - name: Apply approved changes
+        run: |
+          python3 -c "
+          import re
+          # Change 1: gui_windows.go
+          p='src/gui_windows.go'
+          s=open(p).read()
+          s=s.replace('if g.opt[2] || g.opt[1] { // skipping the online account needs a local one','if g.opt[2] { // only when a ready-made local account is asked for')
+          open(p,'w').write(s)
+          # Change 3: extras.go part B
+          p='src/extras.go'
+          s=open(p).read()
+          s=s.replace('        user := p.LocalUser\n        if user == \"\" && p.SkipMSA {\n            user = \"User\"\n        }\n        if user != \"\" {','        user := p.LocalUser\n        if user != \"\" {')
+          open(p,'w').write(s)
+          # Change 4: modal_windows.go
+          p='src/modal_windows.go'
+          s=open(p).read()
+          s=s.replace('\"Skip Microsoft account and network\"','\"No internet, Wi-Fi or online account is asked (also on Surface). Setup asks you for a user name, unless the next option is on.\"')
+          s=s.replace('\"Create a local account\"','\"Make the account now, named after the user of this PC, so setup asks nothing.\"')
+          open(p,'w').write(s)
+          "
       - name: Commit
         run: |
           git config user.name "actions"
           git config user.email "actions@github.com"
           git add src
-          git commit -m "Extract source" || echo "nothing to commit"
+          git commit -m "Extract source with approved changes" || echo "nothing to commit"
           git push
