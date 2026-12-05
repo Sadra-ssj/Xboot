@@ -1,1 +1,3 @@
-PLACEHOLDER_FULL_CONTENT_WILL_BE_REPLACED
+//go:build windows
+
+package main
