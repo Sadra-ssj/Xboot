@@ -17,7 +17,7 @@ jobs:
           unzip -o Xboot_source.zip -d src
       - name: Apply approved changes
         run: |
-          python3 -c "
+          python3 << 'PYEOF'
           # Change 1: gui_windows.go
           p='src/gui_windows.go'
           s=open(p).read()
@@ -26,20 +26,26 @@ jobs:
           # Change 2: extras.go part A
           p='src/extras.go'
           s=open(p).read()
-          s=s.replace('\t\t\tif p.SkipMSA || p.LocalUser != \"\" {\n\t\t\t\tw(`        <HideLocalAccountScreen>true</HideLocalAccountScreen>`)\n\t\t\t\tw(`        <HideOnlineAccountScreens>true</HideOnlineAccountScreens>`)\n\t\t\t}','\t\t\tif p.SkipMSA || p.LocalUser != \"\" {\n\t\t\t\tw(`        <HideOnlineAccountScreens>true</HideOnlineAccountScreens>`)\n\t\t\t}\n\t\t\tif p.LocalUser != \"\" {\n\t\t\t\tw(`        <HideLocalAccountScreen>true</HideLocalAccountScreen>`)\n\t\t\t}')
+          old2 = '\t\t\tif p.SkipMSA || p.LocalUser != "" {\n\t\t\t\tw(`        <HideLocalAccountScreen>true</HideLocalAccountScreen>`)\n\t\t\t\tw(`        <HideOnlineAccountScreens>true</HideOnlineAccountScreens>`)\n\t\t\t}'
+          new2 = '\t\t\tif p.SkipMSA || p.LocalUser != "" {\n\t\t\t\tw(`        <HideOnlineAccountScreens>true</HideOnlineAccountScreens>`)\n\t\t\t}\n\t\t\tif p.LocalUser != "" {\n\t\t\t\tw(`        <HideLocalAccountScreen>true</HideLocalAccountScreen>`)\n\t\t\t}'
+          s=s.replace(old2, new2)
           open(p,'w').write(s)
           # Change 3: extras.go part B
           s=open(p).read()
-          s=s.replace('\t\t\tuser := p.LocalUser\n\t\t\tif user == \"\" && p.SkipMSA {\n\t\t\t\tuser = \"User\"\n\t\t\t}\n\t\t\tif user != \"\" {','\t\t\tuser := p.LocalUser\n\t\t\tif user != \"\" {')
+          old3 = '\t\t\tuser := p.LocalUser\n\t\t\tif user == "" && p.SkipMSA {\n\t\t\t\tuser = "User"\n\t\t\t}\n\t\t\tif user != "" {'
+          new3 = '\t\t\tuser := p.LocalUser\n\t\t\tif user != "" {'
+          s=s.replace(old3, new3)
           open(p,'w').write(s)
           # Change 4: modal_windows.go
           p='src/modal_windows.go'
           s=open(p).read()
-          s=s.replace('\"Skip Microsoft account and network\"','\"No internet, Wi-Fi or online account is asked (also on Surface). Setup asks you for a user name, unless the next option is on.\"')
-          s=s.replace('\"Create a local account\"','\"Make the account now, named after the user of this PC, so setup asks nothing.\"')
-          s=s.replace('\t\t\tdesc = \"An offline account named \\\"\" + g.userName() + \"\\\" (this PC\'s user).\"','\t\t\tdesc = \"Made now, named \\\"\" + g.userName() + \"\\\". Off: setup asks you for a name.\"')
+          s=s.replace('"Skip Microsoft account and network"','"No internet, Wi-Fi or online account is asked (also on Surface). Setup asks you for a user name, unless the next option is on."')
+          s=s.replace('"Create a local account"','"Make the account now, named after the user of this PC, so setup asks nothing."')
+          old4 = '\t\t\tdesc = "An offline account named \\" + g.userName() + \\" (this PC\'s user)."'
+          new4 = '\t\t\tdesc = "Made now, named \\" + g.userName() + \\". Off: setup asks you for a name."'
+          s=s.replace(old4, new4)
           open(p,'w').write(s)
-          "
+          PYEOF
       - name: Commit
         run: |
           git config user.name "actions"
