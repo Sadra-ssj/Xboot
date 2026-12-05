@@ -98,10 +98,8 @@ func buildAnswerFile(p Params) string {
 			w(`      <OOBE>`)
 			w(`        <HideEULAPage>true</HideEULAPage>`)
 			if p.SkipMSA || p.LocalUser != "" {
-				w(`        <HideOnlineAccountScreens>true</HideOnlineAccountScreens>`)
-			}
-			if p.LocalUser != "" {
 				w(`        <HideLocalAccountScreen>true</HideLocalAccountScreen>`)
+				w(`        <HideOnlineAccountScreens>true</HideOnlineAccountScreens>`)
 			}
 			if p.SkipMSA {
 				// no Wi-Fi / network page and no "you've lost internet connection" stop (Surface, PCs whose
@@ -116,6 +114,9 @@ func buildAnswerFile(p Params) string {
 			// the local account defined here is what lets newer Windows 11 builds (24H2 and later, where the old
 			// BypassNRO switch no longer works) go through OOBE without a network or a Microsoft account
 			user := p.LocalUser
+			if user == "" && p.SkipMSA {
+				user = "User"
+			}
 			if user != "" {
 				u := xmlEsc(user)
 				w(`      <UserAccounts><LocalAccounts><LocalAccount wcm:action="add">`)
